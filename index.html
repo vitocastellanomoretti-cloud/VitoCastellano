@@ -350,7 +350,68 @@ let studioRows=[],studioPub=null,studioChapterId=null;
 const slugify=t=>String(t||'untitled').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80)||'untitled';
 async function studio(){meta('Author Studio — Vito Castellano','Private author workspace.');if(!supabaseClient){app.innerHTML='<div class="w"><div class="ph"><h1>Author Studio</h1><p class="lead">Connection library unavailable. Reload with an internet connection.</p></div></div>';return}const {data:{session}}=await supabaseClient.auth.getSession();if(!session){studioLogin();return}const {data:profile,error:pe}=await supabaseClient.from('author_profiles').select('user_id,display_name').eq('user_id',session.user.id).maybeSingle();if(pe||!profile){await supabaseClient.auth.signOut();studioLogin('This account is not authorised as the site author.');return}const {data,error}=await supabaseClient.from('publications').select('*').order('updated_at',{ascending:false});if(error){studioLogin('Database error: '+error.message);return}studioRows=data||[];studioDashboard(profile.display_name||session.user.email)}
 function studioLogin(msg='Only the authorised author account can enter.'){app.innerHTML=`<div class="w"><div class="ph"><p class="tag">Private workspace</p><h1>Author Studio</h1><p class="lead">Your writing desk. Sign in to create and manage your publications.</p></div><form id="author-login" class="pform gl" style="max-width:520px;margin-bottom:12vh"><label class="wide">Email<input id="author-email" type="email" autocomplete="username" required></label><label class="wide">Password<input id="author-password" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Sign in</button><p class="m wide" id="studio-msg" role="status">${esc(msg)}</p></form></div>`;$('#author-login').onsubmit=async e=>{e.preventDefault();const b=$('button',e.currentTarget);b.disabled=true;b.textContent='Signing in…';const {error}=await supabaseClient.auth.signInWithPassword({email:$('#author-email').value.trim(),password:$('#author-password').value});if(error){$('#studio-msg').textContent=error.message;b.disabled=false;b.textContent='Sign in'}else studio()}}
-function studioDashboard(author){const n=studioRows.length,p=studioRows.filter(x=>x.status==='published').length,d=studioRows.filter(x=>x.status==='draft').length;app.innerHTML=`<div class="w"><div class="ph"><p class="tag">Private author workspace</p><h1>Your writing desk.</h1><p class="lead">Signed in as ${esc(author)}. Drafts remain private until you publish them.</p><div class="acts"><button class="btn" id="new-work">＋ New publication</button><button class="btn o" id="refresh-work">Refresh</button><button class="btn o" id="logout-work">Sign out</button></div><p class="m" id="studio-msg" role="status">Connected to Supabase.</p></div><div class="bento"><div class="bt gl"><span class="k">Works</span><span class="n">${n}</span></div><div class="bt gl"><span class="k">Published</span><span class="n">${p}</span></div><div class="bt gl"><span class="k">Drafts</span><span class="n">${d}</span></div></div><section class="rule"><h2 class="s">Manuscripts</h2><div class="tbw"><table><thead><tr><th>Title</th><th>Form</th><th>Status</th><th></th></tr></thead><tbody>${studioRows.length?studioRows.map(r=>`<tr><td>${esc(r.title)}</td><td>${esc(r.publication_type)}</td><td>${esc(r.status)}</td><td><button class="lk" data-open-work="${r.id}">Open</button></td></tr>`).join(''):'<tr><td colspan="4" class="m">No manuscripts yet. This is where your first story begins.</td></tr>'}</tbody></table></div></section><section id="work-editor" class="rule" style="display:none;margin-top:5vh"><h2 class="s" id="work-heading">New publication</h2><form id="work-form" class="pform gl"><label class="wide">Title<input id="w-title" maxlength="180" required placeholder="Your story title"></label><label>Subtitle<input id="w-subtitle" maxlength="220"></label><label>Form<select id="w-type">${['short_story','novel','poetry','sonnet','rhymes','song','essay','drama','comic','graphic_novel','illustrated_book','anthology','children_literature'].map(x=>`<option value="${x}">${x.replaceAll('_',' ')}</option>`).join('')}</select></label><label>Category<select id="w-category">${['Fiction','Poetry','Songs','Rhymes','Drama','Comics','Essays','Collections'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Genre (optional)<select id="w-genre"><option value="">No genre</option>${GEN.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></label><label>Language<input id="w-language" value="English" maxlength="60"></label><label class="wide">Description<textarea id="w-description" rows="3" maxlength="3000"></textarea></label><label class="wide">Chapter title<input id="w-chapter-title" value="Chapter One" maxlength="180"></label><label class="wide">Your manuscript<textarea id="w-content" rows="20" placeholder="Begin your story here…" style="width:100%;font:1.08rem/1.85 var(--serif);padding:20px;background:var(--paper);border:1px solid var(--line);border-radius:5px;resize:vertical"></textarea></label>${pdfSectionHtml()}<div class="wide acts"><button class="btn" type="submit" id="w-save">Save draft</button><button class="btn o" type="button" id="w-publish">Publish</button><button class="btn o" type="button" id="w-close">Close</button></div><p class="m wide" id="w-msg" role="status" aria-live="polite"></p></form></section><div style="height:10vh"></div></div>`;$('#new-work').onclick=()=>openWork();$('#refresh-work').onclick=()=>studio();$('#logout-work').onclick=async()=>{await supabaseClient.auth.signOut();studioLogin('You have signed out.')};$$('[data-open-work]').forEach(b=>b.onclick=()=>openWork(b.dataset.openWork));}
+function studioDashboard(author){const n=studioRows.length,p=studioRows.filter(x=>x.status==='published').length,d=studioRows.filter(x=>x.status==='draft').length;app.innerHTML=`<div class="w"><div class="ph"><p class="tag">Private author workspace</p><h1>Your writing desk.</h1><p class="lead">Signed in as ${esc(author)}. Drafts remain private until you publish them.</p><div class="acts"><button class="btn" id="new-work">＋ New publication</button><button class="btn o" id="refresh-work">Refresh</button><button class="btn o" id="logout-work">Sign out</button></div><p class="m" id="studio-msg" role="status">Connected to Supabase.</p></div><div class="bento"><div class="bt gl"><span class="k">Works</span><span class="n">${n}</span></div><div class="bt gl"><span class="k">Published</span><span class="n">${p}</span></div><div class="bt gl"><span class="k">Drafts</span><span class="n">${d}</span></div></div><section class="rule"><h2 class="s">Manuscripts</h2><div class="tbw"><table><thead><tr><th>Title</th><th>Form</th><th>Status</th><th>Actions</th></tr></thead><tbody>${studioRows.length?studioRows.map(r=>`<tr><td>${esc(r.title)}</td><td>${esc(r.publication_type)}</td><td>${esc(r.status)}</td><td><button class="lk" data-open-work="${r.id}">Open</button><button class="lk" data-delete-work="${r.id}" style="color:#a33;margin-left:12px">Delete</button></td></tr>`).join(''):'<tr><td colspan="4" class="m">No manuscripts yet. This is where your first story begins.</td></tr>'}</tbody></table></div></section><section id="work-editor" class="rule" style="display:none;margin-top:5vh"><h2 class="s" id="work-heading">New publication</h2><form id="work-form" class="pform gl"><label class="wide">Title<input id="w-title" maxlength="180" required placeholder="Your story title"></label><label>Subtitle<input id="w-subtitle" maxlength="220"></label><label>Form<select id="w-type">${['short_story','novel','poetry','sonnet','rhymes','song','essay','drama','comic','graphic_novel','illustrated_book','anthology','children_literature'].map(x=>`<option value="${x}">${x.replaceAll('_',' ')}</option>`).join('')}</select></label><label>Category<select id="w-category">${['Fiction','Poetry','Songs','Rhymes','Drama','Comics','Essays','Collections'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Genre (optional)<select id="w-genre"><option value="">No genre</option>${GEN.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></label><label>Language<input id="w-language" value="English" maxlength="60"></label><label class="wide">Description<textarea id="w-description" rows="3" maxlength="3000"></textarea></label><label class="wide">Chapter title<input id="w-chapter-title" value="Chapter One" maxlength="180"></label><label class="wide">Your manuscript<textarea id="w-content" rows="20" placeholder="Begin your story here…" style="width:100%;font:1.08rem/1.85 var(--serif);padding:20px;background:var(--paper);border:1px solid var(--line);border-radius:5px;resize:vertical"></textarea></label>${pdfSectionHtml()}<div class="wide acts"><button class="btn" type="submit" id="w-save">Save draft</button><button class="btn o" type="button" id="w-publish">Publish</button><button class="btn o" type="button" id="w-close">Close</button></div><p class="m wide" id="w-msg" role="status" aria-live="polite"></p></form></section><div style="height:10vh"></div></div>`;$('#new-work').onclick=()=>openWork();$('#refresh-work').onclick=()=>studio();$('#logout-work').onclick=async()=>{await supabaseClient.auth.signOut();studioLogin('You have signed out.')};$$('[data-open-work]').forEach(b=>b.onclick=()=>openWork(b.dataset.openWork));$$('[data-delete-work]').forEach(b=>b.onclick=()=>deletePublication(b.dataset.deleteWork,b));}
+
+async function deletePublication(id,button){
+ const row=studioRows.find(x=>x.id===id);
+ if(!row)return;
+ if(!confirm(`Permanently delete “${row.title}” and all its chapters and attached PDF? This cannot be undone.`))return;
+ const msg=t=>{const e=$('#studio-msg');if(e)e.textContent=t};
+ const buttons=$$('[data-delete-work]');
+ buttons.forEach(b=>b.disabled=true);
+ if(button)button.textContent='Deleting…';
+ msg('Checking publication and attached files…');
+ try{
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+  if(userError)throw userError;
+  if(!user)throw new Error('Your session has expired. Sign in again.');
+  if(row.created_by!==user.id)throw new Error('You can only delete publications owned by your author account.');
+
+  const {data:files,error:fileError}=await supabaseClient
+   .from('publication_files')
+   .select('id,file_type,storage_path')
+   .eq('publication_id',id);
+  if(fileError)throw fileError;
+  const attached=files||[];
+  if(attached.some(f=>f.file_type!=='pdf'))
+   throw new Error('This publication contains a non-PDF attachment. It was not deleted, to protect files this action does not manage.');
+
+  const paths=attached.map(f=>f.storage_path).filter(Boolean);
+  for(const path of paths){
+   if(typeof path!=='string'||!path.startsWith(id+'/')||!path.toLowerCase().endsWith('.pdf')||path.includes('..')||path.includes('\\')||path.startsWith('/'))
+    throw new Error('An attached PDF has an unexpected storage path. Nothing was deleted.');
+  }
+
+  if(paths.length){
+   msg('Removing attached PDF…');
+   const {error:storageError}=await supabaseClient.storage.from('book-pdfs').remove(paths);
+   if(storageError)throw storageError;
+  }
+
+  msg('Removing chapters and publication records…');
+  const {error:chapterError}=await supabaseClient.from('chapters').delete().eq('publication_id',id);
+  if(chapterError)throw chapterError;
+
+  const {error:metadataError}=await supabaseClient.from('publication_files').delete().eq('publication_id',id);
+  if(metadataError)throw metadataError;
+
+  const {data:deleted,error:publicationError}=await supabaseClient
+   .from('publications').delete().eq('id',id).eq('created_by',user.id).select('id').maybeSingle();
+  if(publicationError)throw publicationError;
+  if(!deleted)throw new Error('The publication was not deleted. Check your author permissions and try again.');
+
+  if(studioPub===id){
+   studioPub=null;studioChapterId=null;studioFile=null;pdfPick=null;pdfErr='';
+  }
+  msg('Publication deleted. Refreshing your writing desk…');
+  await studio();
+ }catch(e){
+  msg('Could not fully delete this publication: '+(e&&e.message||String(e))+' If a PDF was already removed, check the publication before retrying.');
+  await studio();
+ }finally{
+  $$('[data-delete-work]').forEach(b=>b.disabled=false);
+ }
+}
 async function openWork(id=null){studioPub=id;studioChapterId=null;studioFile=null;pdfPick=null;pdfErr='';studioStatus='draft';const s=$('#work-editor');s.style.display='block';$('#work-heading').textContent=id?'Edit manuscript':'New publication';$('#w-msg').textContent='';['w-title','w-subtitle','w-description','w-content'].forEach(x=>$('#'+x).value='');$('#w-language').value='English';$('#w-type').value='short_story';$('#w-category').value='Fiction';$('#w-chapter-title').value='Chapter One';$('#w-genre').value='';resetPdfUi();if(id){const r=studioRows.find(x=>x.id===id);if(r){$('#w-title').value=r.title;$('#w-subtitle').value=r.subtitle||'';$('#w-description').value=r.description||'';$('#w-language').value=r.language||'English';$('#w-type').value=r.publication_type;$('#w-category').value=r.category||'Fiction';$('#w-genre').value=r.genre||'';studioStatus=r.status||'draft';const {data,error}=await supabaseClient.from('chapters').select('id,title,content').eq('publication_id',id).order('chapter_number').limit(1).maybeSingle();if(error)$('#w-msg').textContent=error.message;else if(data){studioChapterId=data.id;$('#w-chapter-title').value=data.title||'Chapter One';$('#w-content').value=data.content||''}await loadPdfRec(id)}}pdfRefresh();s.scrollIntoView({behavior:'smooth',block:'start'})}
 /* ---------- Manuscript & PDF (author side) ---------- */
 let studioFile=null,pdfPick=null,pdfBusy=false,pdfErr='',studioStatus='draft';
