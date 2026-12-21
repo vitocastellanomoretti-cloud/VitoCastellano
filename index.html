@@ -975,12 +975,15 @@ addEventListener('hashchange',()=>{if(!location.hash.startsWith('#/read/'))hush(
 const app=document.getElementById('app'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sky=document.createElement('div');sky.id='sky';sky.setAttribute('aria-hidden','true');document.body.prepend(sky);
 const tab=document.createElement('nav');tab.id='tab';tab.setAttribute('aria-label','Quick');tab.innerHTML='<a href="#/">Home</a><a href="#/discover">Discover</a><a href="#/library">Library</a><button type="button">Search</button>';tab.lastChild.onclick=e=>{e.stopPropagation();openSearch()};document.body.append(tab);
+/* spine colour taken from the poster */
+const tone=(v,src)=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.drawImage(m,0,0,12,12);const d=x.getImageData(0,0,12,12).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}v.style.setProperty('--c',`rgb(${[r,g,b].map(n=>Math.round(n/144*.55))})`)}catch{}};m.src=src};
 const paint=()=>{
  const hero=app.querySelector('.hero'),all=CAT.all();
  if(hero&&!document.getElementById('shelf3d')){
   const cols=['#5a1f2b','#123c36','#1d2a52','#6b4a12','#3d1f4f','#20404f','#4a2a18'];
-  const items=all.length?all.map((p,i)=>({h:'#/p/'+p.id,t:p.title,c:p.color||cols[i%7]})):['Fiction','Novels','Short Stories','Poetry','Songs','Comics','Graphic Novels'].map((t,i)=>({h:'#/discover?c='+encodeURIComponent(t),t,c:cols[i]}));
-  const sh=document.createElement('section');sh.id='shelf3d';sh.setAttribute('aria-label','Bookshelf');sh.innerHTML='<div class="row">'+items.map(x=>`<a class="vol" href="${esc(x.h)}" style="--c:${esc(x.c)}">${esc(x.t)}</a>`).join('')+'</div>';hero.after(sh);}
+  const items=all.length?all.map((p,i)=>({h:'#/p/'+p.id,t:p.title,c:p.color||cols[i%7],i:p.img})):['Fiction','Novels','Short Stories','Poetry','Songs','Comics','Graphic Novels'].map((t,i)=>({h:'#/discover?c='+encodeURIComponent(t),t,c:cols[i]}));
+  const sh=document.createElement('section');sh.id='shelf3d';sh.setAttribute('aria-label','Bookshelf');sh.innerHTML='<div class="row">'+items.map(x=>`<a class="vol${x.i?' art':''}" href="${esc(x.h)}" style="--c:${esc(x.c)}" aria-label="${esc(x.t)}"><span class="sp">${x.i?`<img src="${esc(x.i)}" alt="">`:''}<b>${esc(x.t)}</b></span>${x.i?`<span class="fr"><img src="${esc(x.i)}" alt=""></span>`:''}</a>`).join('')+'</div>';
+  sh.querySelectorAll('.vol.art').forEach((v,n)=>tone(v,items.filter(x=>x.i)[n].i));hero.after(sh);}
  const g=app.querySelector('.grid');
  if(g&&!app.querySelector('#view')&&g.querySelector('.card')){const v=document.createElement('div');v.id='view';v.innerHTML='<button data-v="c">Covers</button><button data-v="s">Spines</button>';g.before(v)}
  const v=app.querySelector('#view');if(v&&g){const m=lg('vc-view','c');if(g.classList.contains('spines')!==(m==='s'))g.classList.toggle('spines',m==='s');v.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));v.onclick=e=>{const b=e.target.closest('button');if(b){ls('vc-view',b.dataset.v);paint()}}}};
@@ -999,5 +1002,17 @@ if(!calm&&matchMedia('(pointer:fine)').matches){let m=null;addEventListener('poi
 #shelf3d{perspective:none}#shelf3d .row{transform:none;gap:6px;padding-top:24px;border-bottom-width:4px}
 .vol{flex-basis:56px;height:280px;font-size:1rem;transition:transform .25s ease}.vol:nth-child(even){height:280px}
 .vol:hover,.vol:focus-visible{transform:translateY(-10px)}
+</style>
+<style id="vc-spine">
+#shelf3d .row{gap:14px;padding:28px 24px 0;overflow-y:hidden}
+#shelf3d .vol{display:flex;flex:0 0 58px;width:auto;height:280px;writing-mode:horizontal-tb;background:none;perspective:700px;position:relative;transition:flex-basis .45s ease,transform .25s ease}
+#shelf3d .vol.art{flex-basis:106px}
+#shelf3d .sp{flex:0 0 58px;height:100%;display:flex;flex-direction:column;align-items:center;gap:12px;overflow:hidden;border-radius:4px 0 0 4px;background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(255,255,255,.18) 35%,rgba(0,0,0,.15)),var(--c)}
+#shelf3d .sp img{width:100%;height:84px;object-fit:cover;border-bottom:2px solid var(--gold);flex:none}
+#shelf3d .sp b{writing-mode:vertical-rl;font:1rem var(--serif);color:#fffdf8;margin:auto 0;max-height:160px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#shelf3d .fr{position:absolute;left:58px;top:0;width:187px;height:100%;transform-origin:left;transform:rotateY(75deg);transition:transform .45s ease,filter .45s;filter:brightness(.75)}
+#shelf3d .fr img{width:100%;height:100%;object-fit:cover;border-radius:0 6px 6px 0}
+#shelf3d .vol.art:hover,#shelf3d .vol.art:focus-visible{flex-basis:245px}
+#shelf3d .vol:hover .fr,#shelf3d .vol:focus-visible .fr{transform:none;filter:none}
 </style>
 </body></html>
